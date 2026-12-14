@@ -290,6 +290,8 @@ details.tv summary{cursor:pointer;font-size:.87rem;color:var(--teal);font-weight
 .pane .nav .nm{font-size:.93rem}
 .pane .main{max-width:none}
 .top label.btn{cursor:pointer;display:inline-block}
+.top .btn.json{max-width:16rem;overflow:hidden;text-overflow:ellipsis}
+.top .btn.json.on{border-color:#53C556}
 label.btn.pri{cursor:pointer;display:inline-block}
 .hold .card p{font-size:.97rem}
 .rv-h{background:var(--navy);color:#fff;border-radius:10px;padding:12px 14px}
@@ -891,7 +893,7 @@ function save(){var oldKey=LS+(state.docId||'blank'),html,name,bl;
   try{html=buildFile();name=fileName();LAST=html;LAST_NAME=name;
     bl=new Blob([html],{type:'text/html;charset=utf-8'})}      // 내려받기는 [원문 다운로드]에서만 한다
   catch(e){dialog('저장하지 못했습니다',[h('p',{text:String(e&&e.message||e)})],[{text:'닫기',primary:true}]);return}
-  if(REVIEW){rvEl.textContent=safeJSON(rv);ui.dirty=false;ui.lastSaved=rv.savedAt;clearTimeout(rvT);try{localStorage.removeItem(rvDraftKey())}catch(e){}refreshChrome();var st=rvStat();
+  if(REVIEW){rvEl.textContent=safeJSON(rv);ui.dirty=false;ui.lastSaved=rv.savedAt;clearTimeout(rvT);try{localStorage.setItem(rvDraftKey(),JSON.stringify({editedAt:rv.savedAt,rv:rv}))}catch(e){}refreshChrome();var st=rvStat();      // 저장본을 브라우저에 남겨, 내려받기 전에 창을 닫거나 새로고침해도 되살릴 수 있게 한다
     dialog('저장했습니다',[h('code',{text:name}),filled(rv.who.name)?null:h('div',{class:'warnbox',text:'점검자 성명을 적고 저장하면 파일 이름이 ‘(과제번호) 주관기관-성명’으로 만들어집니다.'}),
       h('p',{text:'오른쪽 위 [원문 다운로드]를 누르면 저장한 내용이 담긴 위 이름의 HTML 파일이 내려받기(다운로드) 폴더에 만들어집니다. 그 파일을 제출해 주세요. 다시 열면 불러온 과제와 작성한 의견이 그대로 보입니다.'}),
       rv.files.length?h('p',{text:'첨부한 사진·자료 '+rv.files.length+'건도 이 파일 안에 함께 들어 있습니다 (파일 크기 '+mb(bl.size)+'). 이 파일을 받는 사람은 첨부도 함께 보게 되므로, 개인정보·영업비밀이 보이는 첨부는 가리거나 뺀 뒤 전달합니다.'}):null,
@@ -899,7 +901,7 @@ function save(){var oldKey=LS+(state.docId||'blank'),html,name,bl;
       st.open.length?h('div',{class:'warnbox',text:'점검 완료 전 확인 '+st.open.length+'건이 남아 있습니다(확인 결과를 고르지 않은 항목 '+(st.n-st.res)+'개 포함). ‘질문함’만 표시한 항목은 결과를 기록한 것으로 세지 않습니다.'}):null],
       st.open.length?[{text:'남은 항목 보기',on:function(){if(RV_MENU)show('review');var e=app.querySelector('.rv-open');if(e)e.scrollIntoView({block:'center'})}},{text:'확인',primary:true}]:[{text:'확인',primary:true}]);return}
   clearTimeout(syncT);dataEl.textContent=safeJSON(state);ui.dirty=false;ui.lastSaved=state.savedAt;
-  try{localStorage.removeItem(oldKey);localStorage.removeItem(LS+state.docId)}catch(e){}
+  try{if(oldKey!==LS+state.docId)localStorage.removeItem(oldKey);localStorage.setItem(LS+state.docId,JSON.stringify({editedAt:state.savedAt,state:state}));localStorage.setItem(LS+'saved.'+state.docId,JSON.stringify(state))}catch(e){}      // 저장본을 브라우저에 남겨, 내려받기 전에 창을 닫거나 새로고침해도 되살릴 수 있게 한다
   refreshChrome();var D=derive(),IS=issues(D),c=issueSummary(IS),blk=IS.filter(function(x){return x.sev!=='info'});
   dialog('저장했습니다',[
     h('code',{text:name}),
@@ -1254,7 +1256,8 @@ function refreshChrome(){var D=derive(),pj=state.project,IS=ui.loaded?issues(D):
     h('span',{class:'proj',text:REVIEW?S.review.project.id+' · '+S.review.project.org:[pj[PK.id],pj[PK.org]].filter(filled).join(' · ')||'과제 정보 미입력'}),h('span',{class:'sp'}),
     h('span',{class:'stat '+st[0]},[h('i'),h('span',{text:st[1]})]),
     REVIEW?loadButton('btn'):h('button',{class:'btn',type:'button',text:'↶ 실행 취소',title:'방금 한 변경(입력·삭제·불러오기)을 되돌립니다',disabled:hist.length?null:true,onclick:undo}),
-    h('button',{class:'btn save',type:'button',text:'저장',title:'입력 내용을 저장합니다. 파일은 [원문 다운로드]로 내려받습니다 (Ctrl+S)',onclick:save}),
+    h('button',{class:'btn save',type:'button',text:'저장',title:'입력 내용을 저장합니다. JSON 파일을 연결해 두면 그 파일에도 기록합니다 (Ctrl+S)',onclick:saveAll}),
+    REVIEW?null:h('button',{class:'btn json'+(jh&&jOK?' on':''),type:'button',text:jsonLabel(),title:'저장 내용을 읽고 쓸 JSON 파일을 연결합니다',onclick:jsonMenu}),
     h('button',{class:'btn',type:'button',text:'⤓ 원문 다운로드',title:'마지막으로 저장한 내용이 담긴 HTML 파일을 내려받습니다 (저장 전이면 연 시점의 원문)',onclick:downloadSrc})]);
   elNav.textContent='';
   var meta={overview:REVIEW?['수행기관 작성 내용',ic.block?'todo':'ok']:[ic.block?'제출 전 확인 '+ic.block+'건':'제출 준비 완료',ic.block?'todo':'ok']};
@@ -1273,7 +1276,7 @@ function paintBanner(){elBanner.textContent='';var d=ui.restore;if(!d)return;
         n.loadedFile=old.loadedFile;n.loadedAt=old.loadedAt;n.savedAt=old.savedAt;rv=n;ui.restore=null;ui.dirty=true;rvEl.textContent=safeJSON(rv);paintBanner();paintRev();show(ui.view);
         toast('작성하던 점검 의견을 되살렸습니다'+(all>n.files.length?' · 첨부 '+(all-n.files.length)+'건은 되살리지 못했으니 다시 첨부해 주세요':''))}}),
       h('button',{class:'btn sm',type:'button',text:'버리기',onclick:function(){try{localStorage.removeItem(rvDraftKey())}catch(e){}ui.restore=null;paintBanner()}})]));return}
-  elBanner.appendChild(h('div',{class:'note restore'},[h('span',{text:'이 브라우저에 파일로 저장하지 않은 작성 내용이 남아 있습니다 ('+when(d.editedAt)+').'}),h('span',{class:'sp'}),
+  elBanner.appendChild(h('div',{class:'note restore'},[h('span',{text:'이 브라우저에 아직 [저장]하지 않은 작성 내용이 남아 있습니다 ('+when(d.editedAt)+').'}),h('span',{class:'sp'}),
     h('button',{class:'btn sm pri',type:'button',text:'이어서 작성',onclick:function(){checkpoint();hist.push(cur);state=norm(d.state);cur=JSON.stringify(state);ui.restore=null;ui.dirty=true;paintBanner();sync();show(ui.view)}}),
     h('button',{class:'btn sm',type:'button',text:'버리기',onclick:function(){try{localStorage.removeItem(LS+(state.docId||'blank'))}catch(e){}ui.restore=null;paintBanner()}})]))}
 function goto(m){if(m.open)ui.open[m.open]=true;show(m.view);if(!m.path)return;var el=app.querySelector('[data-path="'+m.path+'"]');if(!el)return;
@@ -1845,12 +1848,80 @@ function importFile(file){if(REVIEW)return;var name=file.name||'';
   .catch(function(e){dialog('사양서를 읽지 못했습니다',[h('p',{text:String(e&&e.message||e)})],[{text:'확인',primary:true}])})}
 
 /* ── 7. 시작 ──────────────────────────────────────────────────────────── */
-mount();if(REVIEW)rvDraftCheck();else checkDraft();paintBanner();
+/* ── JSON 파일 연결: [저장]할 때 고른 JSON 파일에 기록하고, 열 때·주기적으로 그 파일에서 읽어 온다 ───────────
+   Chrome·Edge·Whale의 파일 접근 기능(File System Access)을 쓴다. 공유 폴더의 JSON을 연결하면 여러 사람이 같은 내용을 본다. */
+var FS=!!(window.showOpenFilePicker&&window.showSaveFilePicker),jh=null,jOK=false,jBase=null,jMod=0,JKEY='jh.'+(state.docId||'blank');
+var JTYPES=[{description:'조사표 JSON',accept:{'application/json':['.json']}}];
+function idbDo(mode,fn){return new Promise(function(res){try{var r=indexedDB.open('amukjiPoC.fs',1);
+  r.onupgradeneeded=function(){r.result.createObjectStore('h')};r.onerror=function(){res(null)};
+  r.onsuccess=function(){try{var tx=r.result.transaction('h',mode),q=fn(tx.objectStore('h'));tx.oncomplete=function(){res(q&&q.result)};tx.onerror=tx.onabort=function(){res(null)}}catch(e){res(null)}}}catch(e){res(null)}})}
+function idbGet(){return idbDo('readonly',function(st){return st.get(JKEY)})}
+function idbPut(v){return idbDo('readwrite',function(st){return st.put(v,JKEY)})}
+function idbDel(){return idbDo('readwrite',function(st){return st.delete(JKEY)})}
+function jsonLabel(){if(!FS)return '{ } JSON';if(!jh)return '{ } JSON 연결';return (jOK?'{ } ':'⟳ ')+jh.name+(jOK?'':' 다시 연결')}
+async function jPerm(ask){if(!jh)return false;var o={mode:'readwrite'};try{if(await jh.queryPermission(o)==='granted')return true;if(ask&&await jh.requestPermission(o)==='granted')return true}catch(e){}return false}
+function jParse(t){if(!String(t).trim())return null;var d=JSON.parse(t);if(d&&d.format==='amukjiPoC'&&d.data)d=d.data;
+  if(!d||typeof d!=='object'||!d.project)throw new Error('이 조사표의 JSON 형식이 아닙니다.');return d}
+async function jRead(){var f=await jh.getFile();jMod=f.lastModified;return jParse(await f.text())}
+function jText(){return JSON.stringify({format:'amukjiPoC',title:S.project.title.name,savedAt:state.savedAt,data:state},null,2)}
+async function jWrite(){var w=await jh.createWritable();await w.write(jText());await w.close();try{jMod=(await jh.getFile()).lastModified}catch(e){}jBase=state.savedAt}
+function applyState(d,msg){checkpoint();hist.push(cur);state=norm(d);cur=JSON.stringify(state);ui.restore=null;ui.dirty=false;ui.lastSaved=state.savedAt;clearTimeout(syncT);
+  dataEl.textContent=safeJSON(state);LAST=SRC.replace(DATA_RE,function(){return DATA_OPEN+safeJSON(state)+DATA_CLOSE});LAST_NAME=fileName();
+  try{if(state.docId)localStorage.setItem(LS+'saved.'+state.docId,JSON.stringify(state))}catch(e){}
+  paintBanner();refreshChrome();show(ui.view);if(msg)toast(msg)}
+async function jLoad(initial){try{var d=await jRead();jOK=true;
+    if(!d){refreshChrome();if(!initial)toast('JSON 파일이 비어 있습니다. [저장]하면 이 파일에 기록합니다');return}
+    jBase=d.savedAt||null;
+    if(initial&&state.savedAt&&d.savedAt&&d.savedAt<=state.savedAt){refreshChrome();return}      // 화면 내용이 더 최신이면 그대로 둔다
+    applyState(d,'JSON 파일('+jh.name+')의 내용을 불러왔습니다'+(d.savedAt?' · '+when(d.savedAt):''))}
+  catch(e){jOK=false;refreshChrome();dialog('JSON 파일을 읽지 못했습니다',[h('p',{text:(jh?jh.name+' — ':'')+String(e&&e.message||e)})],[{text:'닫기',primary:true}])}}
+async function doSave(){var b=state.savedAt;save();if(state.savedAt===b||!jh)return;
+  try{await jWrite();refreshChrome();toast('JSON 파일에 저장했습니다 · '+jh.name)}
+  catch(e){jOK=false;refreshChrome();dialog('JSON 파일에 저장하지 못했습니다',[h('p',{text:String(e&&e.message||e)}),h('p',{text:'입력 내용은 이 브라우저에는 저장되었습니다. 오른쪽 위 JSON 버튼에서 파일을 다시 연결한 뒤 저장해 주세요.'})],[{text:'닫기',primary:true}])}}
+async function saveAll(){if(REVIEW||!FS){save();return}
+  if(!jh){try{jh=await showSaveFilePicker({suggestedName:fileName().replace(/\.html?$/i,'')+'.json',types:JTYPES});jOK=true;jBase=null;await idbPut(jh)}
+    catch(e){save();toast('JSON 파일을 고르지 않아 이 브라우저에만 저장했습니다');return}}
+  if(!await jPerm(true)){jOK=false;save();refreshChrome();toast('JSON 파일 사용 권한이 없어 이 브라우저에만 저장했습니다');return}
+  jOK=true;var r=null;try{r=await jRead()}catch(e){}
+  if(r&&r.savedAt&&jBase&&r.savedAt>jBase){      // 내가 마지막으로 읽은 뒤 다른 사람이 같은 JSON에 저장했다
+    dialog('다른 사람이 먼저 저장했습니다',[h('code',{text:jh.name}),h('p',{text:'이 JSON 파일은 '+when(r.savedAt)+'에 다른 곳에서 저장되었습니다. 내 내용으로 덮어쓰면 그 사람이 저장한 내용은 사라집니다.'})],
+      [{text:'JSON 내용 불러오기',on:function(){jBase=r.savedAt;applyState(r,'JSON 파일의 최신 내용을 불러왔습니다')}},{text:'내 내용으로 덮어쓰기',primary:true,on:function(){doSave()}}]);return}
+  await doSave()}
+async function jPick(create){try{var hd=create?await showSaveFilePicker({suggestedName:fileName().replace(/\.html?$/i,'')+'.json',types:JTYPES}):(await showOpenFilePicker({types:JTYPES,multiple:false}))[0];
+    jh=hd;jOK=true;jBase=null;await idbPut(jh);
+    if(create){if(!state.savedAt){ui.dirty=true}await doSave()}else await jLoad(false);refreshChrome()}catch(e){if(!(e&&e.name==='AbortError'))dialog('JSON 파일을 연결하지 못했습니다',[h('p',{text:String(e&&e.message||e)})],[{text:'닫기',primary:true}])}}
+function jsonMenu(){
+  if(!FS){var inp=h('input',{type:'file',accept:'.json,application/json',style:'display:none'});
+    inp.addEventListener('change',function(){var f=inp.files[0];if(!f)return;f.text().then(function(t){try{var d=jParse(t);if(!d)throw new Error('파일이 비어 있습니다.');applyState(d,'JSON 파일('+f.name+')의 내용을 불러왔습니다')}catch(e){dialog('JSON 파일을 읽지 못했습니다',[h('p',{text:String(e&&e.message||e)})],[{text:'닫기',primary:true}])}})});
+    dialog('JSON 파일',[h('p',{text:'이 브라우저는 폴더의 파일을 직접 고칠 수 없습니다(Chrome·Edge·Whale에서는 가능). 저장 내용을 JSON 파일로 내려받거나, JSON 파일에서 불러올 수 있습니다.'}),inp],
+      [{text:'JSON 불러오기',on:function(){document.body.appendChild(inp);inp.click()}},{text:'JSON 내려받기',primary:true,on:function(){var bl=new Blob([jText()],{type:'application/json'}),a=h('a',{href:URL.createObjectURL(bl),download:fileName().replace(/\.html?$/i,'')+'.json',style:'display:none'});document.body.appendChild(a);a.click();a.remove()}},{text:'닫기'}]);return}
+  var info=[h('p',{text:'HTML 파일과 같은 폴더(또는 여러 사람이 쓰는 공유 폴더)의 JSON 파일을 연결하면, [저장]할 때마다 그 JSON 파일에 기록하고, 열 때와 화면을 띄워 둔 동안(5초마다) 그 파일의 최신 내용을 읽어 옵니다.'})];
+  if(jh)info.unshift(h('code',{text:'연결된 파일: '+jh.name+(jOK?'':' (다시 연결 필요)')}));
+  var bs=[];
+  if(jh&&!jOK)bs.push({text:'다시 연결',primary:true,on:function(){jPerm(true).then(function(ok){if(ok)jLoad(false);else toast('파일 사용을 허용해야 연결됩니다')})}});
+  if(jh&&jOK)bs.push({text:'다시 읽기',on:function(){jLoad(false)}});
+  bs.push({text:'기존 JSON 열기',on:function(){jPick(false)}},{text:'새 JSON 만들기',on:function(){jPick(true)}});
+  if(jh)bs.push({text:'연결 해제',on:function(){jh=null;jOK=false;jBase=null;idbDel();refreshChrome();toast('JSON 파일 연결을 해제했습니다')}});
+  bs.push({text:'닫기',primary:!(jh&&!jOK)});
+  dialog('JSON 파일 연결',info,bs)}
+setInterval(async function(){if(!jh||!jOK||document.hidden)return;
+  try{if(await jh.queryPermission({mode:'readwrite'})!=='granted')return;var f=await jh.getFile();if(f.lastModified===jMod)return;jMod=f.lastModified;
+    var d=jParse(await f.text());if(!d||!d.savedAt||(jBase&&d.savedAt<=jBase))return;
+    if(ui.dirty){toast('다른 사람이 JSON 파일에 새로 저장했습니다 ('+when(d.savedAt)+'). 저장할 때 어떻게 할지 묻습니다');return}
+    jBase=d.savedAt;applyState(d,'다른 사람이 저장한 최신 내용을 불러왔습니다 ('+when(d.savedAt)+')')}catch(e){}},5000);
+
+mount();
+if(!REVIEW&&state.docId){try{var sv=JSON.parse(localStorage.getItem(LS+'saved.'+state.docId)||'null');      // [저장]만 하고 내려받지 않은 저장본은 다시 열 때 바로 보여 준다
+  if(sv&&sv.savedAt&&(!state.savedAt||sv.savedAt>state.savedAt)){state=norm(sv);cur=JSON.stringify(state);ui.dirty=false;ui.lastSaved=state.savedAt;
+    dataEl.textContent=safeJSON(state);LAST=SRC.replace(DATA_RE,function(){return DATA_OPEN+safeJSON(state)+DATA_CLOSE});LAST_NAME=fileName();refreshChrome();show(ui.view);
+    toast('마지막으로 저장한 내용('+when(state.savedAt)+')을 불러왔습니다')}}catch(e){}}
+if(REVIEW)rvDraftCheck();else checkDraft();paintBanner();
+if(!REVIEW&&FS)idbGet().then(function(hd){if(!hd)return;jh=hd;jPerm(false).then(function(ok){jOK=ok;if(ok)jLoad(true);else{refreshChrome();toast('JSON 파일('+jh.name+')을 쓰려면 오른쪽 위 [⟳ 다시 연결]을 눌러 주세요')}})});
 if(state.cases.length&&state.cases.length<=3)state.cases.forEach(function(c){ui.open[c.id]=true});
 if(state.models.length&&state.models.length<=3)state.models.forEach(function(m){ui.open[m.id]=true});
 if(state.masters.length&&state.masters.length<=3)state.masters.forEach(function(m){ui.open[m.id]=true});
 show('overview');
-document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){e.preventDefault();save()}});
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){e.preventDefault();saveAll()}});
 window.addEventListener('beforeunload',function(e){if(ui.dirty){e.preventDefault();e.returnValue=''}});
 /* 점검자용: 수행기관 내용이 보이는 화면에서 일어나는 입력·붙여넣기·끌어놓기는 처리기에 닿기 전에 막는다(읽기 전용 표시와 처리기 안의 검사에 더한 차단) */
 if(REVIEW)['beforeinput','input','change','paste','cut','drop'].forEach(function(ev){document.addEventListener(ev,function(e){var tg=e.target,v=tg&&tg.closest?tg.closest('.view'):null;
